@@ -1,0 +1,108 @@
+<!doctype html><html lang='es'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width, initial-scale=1'><title>Reporte Detalle</title>
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<style>
+  body{{background:#f5f7fa;font-family:system-ui,Segoe UI,Roboto,Arial,sans-serif}}
+  .sidebar{{width:220px;position:fixed;left:0;top:0;bottom:0;background:#1f2937;color:#fff;padding:20px}}
+  .sidebar h3{{color:#facc15}}
+  .sidebar a{{color:#fff;display:block;padding:8px;border-radius:8px;text-decoration:none;margin:6px 0}}
+  .sidebar a:hover{{background:#374151}}
+  .content{{margin-left:240px;padding:20px}}
+  .card{{border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,0.06)}}
+  .muted{{color:#6b7280}}
+  .small{{font-size:.9rem;color:#64748b}}
+  .inactive{{opacity:.5}}
+  .table-fixed tbody tr td{{vertical-align:middle}}
+</style>
+<script>
+function qs(sel,root=document){return root.querySelector(sel)}
+function qsa(sel,root=document){return Array.from((root||document).querySelectorAll(sel))}
+</script>
+</head><body>
+
+<div class="sidebar">
+  <h3>COILE S.A</h3>
+  <div class="small">Gestión Documental</div>
+  <hr style="border-color:rgba(255,255,255,0.06)">
+  <a href="index.html">Acta</a>
+  <a href="reporte_detalle.html">Reporte Detalle</a>
+  <a href="inventario.html">Inventario</a>
+  <a href="clientes.html">Clientes</a>
+</div>
+<div class="content">
+  <div class="d-flex align-items-center mb-3">
+    <img src="assets/logo.webp" alt="logo" style="height:54px;margin-right:12px">
+    <div>
+      <h4 style="margin:0">Reporte Detalle</h4>
+      <div class="small muted">Detalle y resúmenes</div>
+    </div>
+  </div>
+  <div class="card p-3">
+    
+<div class="mb-3">
+  <div class="row g-2">
+    <div class="col-md-3"><select id="filtroVendedor" class="form-select"><option value="">Todos vendedores</option></select></div>
+    <div class="col-md-3"><select id="filtroProducto" class="form-select"><option value="">Todos productos</option></select></div>
+    <div class="col-md-2"><input type="date" id="filtroDesde" class="form-control"></div>
+    <div class="col-md-2"><input type="date" id="filtroHasta" class="form-control"></div>
+    <div class="col-md-2"><button id="btnFiltrar" class="btn btn-primary w-100">Filtrar / Refrescar</button></div>
+  </div>
+</div>
+
+<h5>Detalle</h5>
+<table class="table table-striped" id="tablaReporteDet"><thead><tr><th>N°</th><th>Fecha</th><th>Cliente</th><th>Vendedor</th><th>Producto</th><th>Cantidad</th></tr></thead><tbody></tbody></table>
+
+<hr>
+<div class="row">
+  <div class="col-md-6 card p-3">
+    <h6>Totales por vendedor</h6>
+    <div id="totalesVendedor"></div>
+  </div>
+  <div class="col-md-6 card p-3">
+    <h6>Totales por producto</h6>
+    <div id="totalesProducto"></div>
+  </div>
+</div>
+<div class="mt-3"><button class="btn btn-secondary" id="imprimirReporte">Imprimir / PDF</button></div>
+
+  </div>
+</div>
+
+<script>
+const LS_ACTAS='demo_actas_v1'; const LS_PRODUCTOS='demo_productos_v1';
+function load(k){return JSON.parse(localStorage.getItem(k)||'[]')}
+
+function populateFilters(){
+  const vendedores = Array.from(new Set(load(LS_ACTAS).map(a=>a.vendedor_codigo))).sort();
+  const prodSet = Array.from(new Set(load(LS_PRODUCTOS).map(p=>p.producto))).sort();
+  const selV = qs('#filtroVendedor'); selV.innerHTML='<option value="">Todos vendedores</option>';
+  vendedores.forEach(v=> selV.appendChild(new Option(v,v)));
+  const selP = qs('#filtroProducto'); selP.innerHTML='<option value="">Todos productos</option>';
+  prodSet.forEach(p=> selP.appendChild(new Option(p,p)));
+}
+
+function renderReporte(){
+  const desde = qs('#filtroDesde').value; const hasta = qs('#filtroHasta').value; const fv = qs('#filtroVendedor').value; const fp = qs('#filtroProducto').value;
+  const actas = load(LS_ACTAS).filter(a=>{
+    if(fv && a.vendedor_codigo!==fv) return false;
+    if(fp && a.producto!==fp) return false;
+    if(desde && a.fecha < desde) return false;
+    if(hasta && a.fecha > hasta) return false;
+    return true;
+  });
+  const tbody = qs('#tablaReporteDet tbody'); tbody.innerHTML='';
+  actas.forEach(a=> tbody.insertAdjacentHTML('beforeend',`<tr><td>${a.numero}</td><td>${a.fecha}</td><td>${a.nombre_cliente}</td><td>${a.vendedor_codigo}</td><td>${a.producto}</td><td>${a.cantidad}</td></tr>`));
+  const totV = {}; const totP={};
+  actas.forEach(a=>{ totV[a.vendedor_codigo]=(totV[a.vendedor_codigo]||0)+Number(a.cantidad||0); totP[a.producto]=(totP[a.producto]||0)+Number(a.cantidad||0); });
+  qs('#totalesVendedor').innerHTML = Object.keys(totV).length? Object.keys(totV).map(k=>`<div>${k} → ${totV[k]} unidades</div>`).join(''): '<div class="small muted">Sin datos</div>';
+  qs('#totalesProducto').innerHTML = Object.keys(totP).length? Object.keys(totP).map(k=>`<div>${k} → ${totP[k]} unidades</div>`).join(''): '<div class="small muted">Sin datos</div>';
+}
+
+qs('#btnFiltrar').addEventListener('click', ()=>{ renderReporte(); });
+
+qs('#imprimirReporte').addEventListener('click', ()=>{ window.print(); });
+
+window.addEventListener('load', ()=>{ populateFilters(); renderReporte(); });
+</script>
+
+</body></html>

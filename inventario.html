@@ -1,0 +1,159 @@
+<!doctype html><html lang='es'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width, initial-scale=1'><title>Inventario</title>
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<style>
+  body{{background:#f5f7fa;font-family:system-ui,Segoe UI,Roboto,Arial,sans-serif}}
+  .sidebar{{width:220px;position:fixed;left:0;top:0;bottom:0;background:#1f2937;color:#fff;padding:20px}}
+  .sidebar h3{{color:#facc15}}
+  .sidebar a{{color:#fff;display:block;padding:8px;border-radius:8px;text-decoration:none;margin:6px 0}}
+  .sidebar a:hover{{background:#374151}}
+  .content{{margin-left:240px;padding:20px}}
+  .card{{border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,0.06)}}
+  .muted{{color:#6b7280}}
+  .small{{font-size:.9rem;color:#64748b}}
+  .inactive{{opacity:.5}}
+  .table-fixed tbody tr td{{vertical-align:middle}}
+</style>
+<script>
+function qs(sel,root=document){return root.querySelector(sel)}
+function qsa(sel,root=document){return Array.from((root||document).querySelectorAll(sel))}
+</script>
+</head><body>
+
+<div class="sidebar">
+  <h3>COILE S.A</h3>
+  <div class="small">Gestión Documental</div>
+  <hr style="border-color:rgba(255,255,255,0.06)">
+  <a href="index.html">Acta</a>
+  <a href="reporte_detalle.html">Reporte Detalle</a>
+  <a href="inventario.html">Inventario</a>
+  <a href="clientes.html">Clientes</a>
+</div>
+<div class="content">
+  <div class="d-flex align-items-center mb-3">
+    <img src="assets/logo.webp" alt="logo" style="height:54px;margin-right:12px">
+    <div>
+      <h4 style="margin:0">Inventario</h4>
+      <div class="small muted">Productos y movimientos</div>
+    </div>
+  </div>
+  <div class="card p-3">
+    
+<div class="row">
+  <div class="col-md-6">
+    <h5>Agregar / Editar Producto</h5>
+    <form id="prodForm" class="g-2">
+      <input type="hidden" id="prodIndex">
+      <div class="mb-2"><label>Producto</label><input id="prodName" class="form-control" required></div>
+      <div class="mb-2"><label>Stock Inicial</label><input id="prodStock" type="number" class="form-control" min="0"></div>
+      <div class="mb-2"><label>Activo</label><select id="prodActive" class="form-select"><option value="1">Activo</option><option value="0">Inactivo</option></select></div>
+      <div class="d-flex gap-2">
+        <button type="button" class="btn btn-primary" id="saveProd">Guardar</button>
+        <button type="button" class="btn btn-secondary" id="clearProd">Limpiar</button>
+      </div>
+    </form>
+    <hr>
+    <h6>Movimientos (Agregar/Salida)</h6>
+    <form id="movementForm" class="g-2">
+      <div class="mb-2"><label>Producto</label><select id="movProducto" class="form-select"></select></div>
+      <div class="mb-2"><label>Tipo</label><select id="movTipo" class="form-select"><option value="entrada">Entrada</option><option value="salida">Salida</option></select></div>
+      <div class="mb-2"><label>Cantidad</label><input id="movCantidad" type="number" class="form-control" min="1" value="1"></div>
+      <div class="mb-2"><label>Comentario</label><input id="movComment" class="form-control"></div>
+      <div class="d-flex gap-2"><button type="button" class="btn btn-success" id="addMovement">Añadir movimiento</button></div>
+    </form>
+  </div>
+  <div class="col-md-6">
+    <h5>Productos</h5>
+    <table class="table table-hover" id="tablaProductos">
+      <thead><tr><th>Producto</th><th>Stock Inicial</th><th>Entradas</th><th>Salidas</th><th>Actual</th><th>Activo</th><th>Acciones</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</div>
+<hr>
+<h5>Historial de movimientos</h5>
+<table class="table" id="historialMovs"><thead><tr><th>Producto</th><th>Tipo</th><th>Cantidad</th><th>Fecha</th><th>Comentario</th></tr></thead><tbody></tbody></table>
+
+  </div>
+</div>
+
+<script>
+const LS_PRODUCTOS='demo_productos_v1';
+function load(key){return JSON.parse(localStorage.getItem(key)||'[]')}
+function save(key,val){localStorage.setItem(key,JSON.stringify(val))}
+
+function renderProdSelects(){
+  const prods = load(LS_PRODUCTOS);
+  const sel = qs('#movProducto'); sel.innerHTML='';
+  prods.forEach(p=> sel.appendChild(new Option(p.producto,p.producto)));
+  renderProductsTable();
+}
+
+function renderProductsTable(){
+  const prods = load(LS_PRODUCTOS);
+  const tbody = qs('#tablaProductos tbody'); tbody.innerHTML='';
+  prods.forEach((p,i)=>{
+    const actual = (p.stock_inicial||0) + (p.entradas||0) - (p.salidas||0);
+    const tr = document.createElement('tr');
+    tr.className = p.active===false?'inactive':'';
+    tr.innerHTML = `<td>${p.producto}</td><td>${p.stock_inicial||0}</td><td>${p.entradas||0}</td><td>${p.salidas||0}</td><td>${actual}</td><td>${p.active===false?'No':'Sí'}</td>
+      <td><button class="btn btn-sm btn-warning" onclick="editProd(${i})">Editar</button></td>`;
+    tbody.appendChild(tr);
+  });
+  renderMovHistory();
+}
+
+function editProd(i){
+  const prods=load(LS_PRODUCTOS); const p=prods[i];
+  qs('#prodIndex').value=i; qs('#prodName').value=p.producto; qs('#prodStock').value=p.stock_inicial||0; qs('#prodActive').value=p.active===false?0:1;
+}
+
+qs('#saveProd').addEventListener('click', ()=>{
+  const prods=load(LS_PRODUCTOS);
+  const idx = qs('#prodIndex').value;
+  const name = qs('#prodName').value.trim();
+  const stock = Number(qs('#prodStock').value)||0;
+  const active = qs('#prodActive').value==='1';
+  if(!name){ alert('Ingrese producto'); return; }
+  if(idx===''){
+    prods.push({producto:name,stock_inicial:stock,entradas:0,salidas:0,active:active, movements:[]});
+  } else {
+    const p=prods[Number(idx)];
+    p.producto = name; p.stock_inicial = stock; p.active = active;
+  }
+  save(LS_PRODUCTOS,prods);
+  qs('#prodIndex').value=''; qs('#prodName').value=''; qs('#prodStock').value=''; renderProdSelects(); alert('Producto guardado (demo)');
+});
+
+qs('#clearProd').addEventListener('click', ()=>{ qs('#prodIndex').value=''; qs('#prodName').value=''; qs('#prodStock').value=''; });
+
+qs('#addMovement').addEventListener('click', ()=>{
+  const prods = load(LS_PRODUCTOS);
+  const prodName = qs('#movProducto').value; const tipo = qs('#movTipo').value; const qty = Number(qs('#movCantidad').value)||0; const comment = qs('#movComment').value;
+  if(!prodName || qty<=0){ alert('Seleccione producto y cantidad válida'); return; }
+  const p = prods.find(x=>x.producto===prodName);
+  if(!p) return;
+  p.movements = p.movements||[];
+  p.movements.push({type:tipo, qty:qty, date: new Date().toISOString().slice(0,10), comment:comment});
+  if(tipo==='entrada'){ p.entradas = (p.entradas||0) + qty; } else { p.salidas = (p.salidas||0) + qty; }
+  save(LS_PRODUCTOS,prods);
+  renderProdSelects();
+  alert('Movimiento registrado');
+});
+
+function renderMovHistory(){
+  const prods = load(LS_PRODUCTOS);
+  const tbody = qs('#historialMovs tbody'); tbody.innerHTML='';
+  prods.forEach(p=>{
+    (p.movements||[]).forEach(m=>{
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${p.producto}</td><td>${m.type}</td><td>${m.qty}</td><td>${m.date}</td><td>${m.comment||''}</td>`;
+      tbody.appendChild(tr);
+    });
+  });
+}
+
+window.addEventListener('load', ()=>{ if(load(LS_PRODUCTOS).length===0){ save(LS_PRODUCTOS,[]); } renderProdSelects(); });
+</script>
+
+</body></html>
